@@ -1,0 +1,743 @@
+%%%% erop.tex -- IJCAI-27 submission: Epistemic Reject Option Prediction
+
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+
+\usepackage{ijcai27}
+
+\usepackage{times}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[switch]{lineno}
+
+% Comment out this line in the camera-ready submission
+\linenumbers
+
+\urlstyle{same}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\input{macros}
+\input{tables/numbers}
+
+\pdfinfo{
+/TemplateVersion (IJCAI.2027.0)
+}
+
+\title{Epistemic Reject Option Prediction}
+
+\author{
+    Anonymous Authors
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Reject-option predictors abstain when a prediction should not be trusted.
+Chow's rule abstains when the outcome is inherently ambiguous; its
+Bayesian counterpart abstains when the total predictive uncertainty is high,
+and so cannot tell an ambiguous input from a prediction that is poor only
+because the model was learned from limited data. We study the predictor that
+abstains for the second reason alone. An accepted prediction is charged its
+expected regret, the excess loss over the Bayes-optimal predictor that knows
+the data-generating parameter; the optimal rule thresholds the posterior
+expected regret, i.e., the expected value of perfect information. The formulation fixes the epistemic score for a given loss: mutual
+information for the log loss, a different quantity for the 0/1 and
+cost-sensitive losses. Under a well-specified model, the regret of the
+accepted predictions can be read from unlabeled data, and the coverage
+tends to one as data grow, whereas the Bayesian rule converges to Chow's. On
+two benchmarks with a known reference predictor, label-prior shift and a
+local finite-sample task on eight image datasets, the loss-matched
+score identifies regret better than total uncertainty, mutual information
+and a density-type score; experiments with misspecified models show where
+this advantage is lost.
+\end{abstract}
+
+%% ------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+In high-stakes applications a predictor must not only be accurate on average;
+it must also signal when a prediction should not be trusted. Reject-option
+prediction does this by letting the model abstain~\cite{Chow-RejectOpt-TIT1970,Hendrickx-MLwithRejectOpt-ML2024}.
+What an abstention should trigger, however, depends on \emph{why} the model
+abstained. Predictive uncertainty has two sources~\cite{Hullermeier-Intro-ML2021}:
+\emph{aleatoric} uncertainty, the irreducible randomness of the outcome given
+the input, and \emph{epistemic} uncertainty, which arises because the model
+was learned from a finite sample rather than from the data-generating
+distribution itself.
+
+Classical reject-option predictors are derived for a known
+distribution~\cite{Chow-RejectOpt-TIT1970} and therefore reject on aleatoric
+uncertainty alone. When the distribution must be learned, Bayesian decision
+theory replaces the unknown conditional risk with the posterior predictive
+risk, and the resulting \emph{Bayesian reject-option predictor} abstains when
+the \emph{total} uncertainty is high. Total uncertainty confounds the two
+sources. Consider tumor grading from brain MRI. If the prediction is uncertain
+because the scan itself is ambiguous, no amount of training data and no better
+model will help: a different input is needed, e.g., another imaging modality.
+If it is uncertain because the model has learned too little about such scans,
+a better-informed predictor, such as a model trained on more data or a human
+expert, would do better \emph{on this very scan}, and the case should be
+deferred to it. A rejection based on total uncertainty does not say which of
+the two situations occurred.
+
+This paper studies the predictor that abstains only in the second situation.
+We charge an accepted prediction its \emph{regret}, the excess loss over the
+Bayes-optimal predictor that knows the data-generating parameter $\theta$, and
+a rejection a fixed cost $\delta$. The optimal predictor abstains when the
+posterior expected regret exceeds $\delta$. When it predicts, it asserts
+that, under the assumed statistical model, its expected loss is within
+$\delta$ of the best that \emph{any} predictor could achieve from this input;
+this statement does not require the aleatoric uncertainty to be low.
+
+The ingredients are not new, and we do not claim them. The expected regret is
+the excess-risk notion of epistemic uncertainty~\cite{Lahlou-DEUP-TMLR2023,Kotelevskii-RiskToUncertainty-ICLR2025,Hofman-QuantifAleatoricEpistemic-Arxiv2024},
+and in decision-theoretic terms the expected value of perfect
+information~\cite{Raiffa-Applied-1961}; epistemic scores have also been used
+to abstain~\cite{Senge-Reliable-IS2014,Schweighofer-QUAM-NeurIPS2023,Nagaraj-Regretful-ICLR2025}.
+What the decision problem adds is a specification: it determines \emph{which}
+epistemic score is optimal for a given loss, what its threshold means, what
+guarantee an acceptance carries, and by which metric the result should be
+judged. Our contributions are:
+\begin{enumerate}
+\item \textbf{Formulation.} We state epistemic reject-option prediction as a
+cost-based decision problem and show that its solution has the same template
+as Chow's and the Bayesian predictor, a base predictor with a thresholded
+uncertainty, differing only in the thresholded quantity
+(Section~\ref{sec:framework}).
+\item \textbf{Properties.} We give the optimal score for general action
+spaces and losses; for the 0/1 and cost-sensitive losses it differs from
+mutual information and vanishes exactly when the uncertainty about $\theta$
+is irrelevant to the decision. Under a well-specified model, the selective
+regret of \emph{any} selector equals the mean score of the accepted inputs,
+so the regret--coverage curve can be computed from unlabeled data and the
+selective regret is at most $\delta$. As the training set grows, the coverage
+tends to one, whereas the Bayesian predictor converges to Chow's rule
+(Section~\ref{sec:properties}).
+\item \textbf{Evidence that is not implied by the theory.} The optimality
+result leaves three questions open: how large the gain is, whether an
+\emph{estimated} score ranks \emph{realized} regret, and how it compares with
+other epistemic scores. We answer them on two benchmarks in which the
+reference predictor is known, so that regret is measured rather than assumed:
+label-prior shift with exact posterior inference, and a local finite-sample
+task on eight image datasets. We also report the failure modes under prior and
+likelihood misspecification (Section~\ref{sec:experiments}).
+\end{enumerate}
+
+%% ------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Reject-option prediction.}
+\citet{Chow-RejectOpt-TIT1970} showed that, for a known distribution, the
+optimal classifier with a reject option thresholds the conditional risk.
+Bounded-improvement and bounded-coverage formulations lead to the same
+strategy~\cite{Franc-OptimalRejOpt-JMLR2023}; selective classification brings
+it to deep networks and evaluates it by risk--coverage
+curves~\cite{Geifman-SelClassif-NIPS2017}. Learning approaches use plug-in
+rules or surrogate losses~\cite{Yuan-ClassiRejOpt-JMLR2010,Cortes-LearningRejection-ALT2016};
+see \citet{Hendrickx-MLwithRejectOpt-ML2024} for a survey, which also
+separates rejection due to ambiguity from rejection due to novelty. All of
+these control the \emph{risk} of the accepted predictions.
+
+\paragraph{Epistemic uncertainty as excess risk.}
+\citet{Kendal-What-NIPS2017} popularized the aleatoric--epistemic distinction
+in deep learning and \citet{Hullermeier-Intro-ML2021} survey its
+formalizations. \citet{Depeweg-Decompos-ICML2018} decompose the predictive
+entropy and variance of Bayesian networks; \citet{Lahlou-DEUP-TMLR2023}
+define epistemic uncertainty as excess risk and estimate it directly; and
+\citet{Gruber-BiasVariance-AISTATS2023}, \citet{Hofman-QuantifAleatoricEpistemic-Arxiv2024}
+and \citet{Kotelevskii-RiskToUncertainty-ICLR2025} derive loss-based
+decompositions from Bregman divergences and proper scoring rules. That the
+gap between the Bayes risk of the averaged belief and the average Bayes risk
+measures the value of information goes back to
+\citet{Raiffa-Applied-1961} and \citet{DeGroot-Uncertainty-AMS1962}. The
+total--aleatoric--epistemic decomposition we use is thus known; we use it as
+the objective of a reject-option problem and study the resulting predictor.
+
+\paragraph{Abstaining on epistemic uncertainty.}
+\citet{Senge-Reliable-IS2014} distinguish the two uncertainties in a
+fuzzy-preference classifier and abstain accordingly;
+\citet{Schweighofer-QUAM-NeurIPS2023} evaluate an epistemic-uncertainty
+estimator by selective prediction; and \citet{Nagaraj-Regretful-ICLR2025}
+abstain on predictions with a high regret induced by label noise. In these
+works the score is given and abstention is an application or a test of it. We
+start from the decision problem and derive the score, which makes it depend
+on the loss and attaches a guarantee to the threshold.
+
+\paragraph{Which task does an epistemic score serve?}
+\citet{BickfordSmith-Rethinking-ICML2025} and
+\citet{Hofman-OneSize-AAAI2026} argue that an uncertainty measure must be
+tied to the decision it informs, and \citet{Mucsanyi-Benchmarking-NeurIPS2024}
+find that estimators which work for one task fail on another.
+\citet{Paplham-EvalEpistemic-NeurIPS2026} make this precise: out-of-distribution
+detection, active learning, selective prediction and the identification of
+regret have different optimal scores and rank fourteen uncertainty-quantification
+methods differently; in particular, even the true regret is a poor acquisition
+score for active learning. We therefore do not claim that an epistemic
+rejection identifies the inputs whose labels are most useful for retraining.
+Their benchmark evaluates approximate posteriors of deep networks against
+human label distributions; our experiments are complementary, using settings
+in which the posterior is exact, so that the formulation rather than the
+approximation is tested.
+
+%% ------------------------------------------------------------------
+\section{Three Reject-Option Predictors}
+\label{sec:framework}
+
+Let $\SX$ be the input space, $\SY$ the target space and $\SA$ the action
+space; a loss $\ell\colon\SY\times\SA\to\Re_{\ge 0}$ scores an action
+$a\in\SA$ against the target. For point prediction $\SA=\SY$; for
+probabilistic prediction $\SA$ is the set of distributions over $\SY$. As in
+Bayesian learning, we assume a parametric family
+$\{p(x,y\mid\theta)\mid\theta\in\Theta\}$ that contains the data-generating
+distribution, a prior $p(\theta)$, and a training set $D$ of $m$ examples
+drawn i.i.d.\ from $p(\cdot\mid\theta)$; $D$ is labeled in supervised
+learning and may be unlabeled, as in Section~\ref{sec:labelshift}. A
+reject-option predictor is a pair of a \emph{base predictor} and a
+\emph{selector} with values in $\{0,1\}$; it outputs the action of the base
+predictor if the selector accepts and abstains otherwise.
+
+For a parameter $\theta$, the conditional risk of an action and its minimum
+are
+\begin{equation}
+\begin{aligned}
+r(a\mid x,\theta)&=\E_{y\sim p(y\mid x,\theta)}\,\ell(y,a),\\
+a_*(x,\theta)&=\min\nolimits_{a\in\SA}\, r(a\mid x,\theta),
+\end{aligned}
+\end{equation}
+and $h(x,\theta)\in\argmin_{a} r(a\mid x,\theta)$ is the Bayes-optimal
+predictor under $\theta$. It is a comparator: it is never constructed, only
+integrated over the posterior. A learner that sees $(x,D)$ but not $\theta$
+can evaluate an action only under the posterior
+$p(\theta,y\mid x,D)=p(\theta\mid x,D)\,p(y\mid x,\theta)$. We define the
+total, aleatoric and epistemic uncertainty of an action $a$ at $(x,D)$ as
+\begin{align}
+T(x,D,a)&=\E_{\theta\sim p(\theta\mid x,D)}\; r(a\mid x,\theta), \label{eq:T}\\
+A_*(x,D)&=\E_{\theta\sim p(\theta\mid x,D)}\; a_*(x,\theta), \label{eq:A}\\
+E(x,D,a)&=\E_{\theta\sim p(\theta\mid x,D)}\big[r(a\mid x,\theta)-a_*(x,\theta)\big]. \label{eq:E}
+\end{align}
+$T$ is the posterior expected loss of $a$, $A_*$ the expected loss of the
+predictor that knows $\theta$, and $E$ the \emph{expected regret} of $a$
+relative to that predictor. By construction
+\begin{equation}
+T(x,D,a)=A_*(x,D)+E(x,D,a),\qquad E(x,D,a)\ge 0,
+\label{eq:decomp}
+\end{equation}
+and $A_*$ does not depend on the action. The posterior is conditioned on the
+query input: $p(\theta\mid x,D)\propto p(\theta\mid D)\,p(x\mid\theta)$. In
+discriminative models, where $p(x\mid\theta)=p(x)$, it reduces to
+$p(\theta\mid D)$; under label shift (Section~\ref{sec:labelshift}) it does
+not, because the input is informative about $\theta$.
+
+\begin{table}[t]
+\centering
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Predictor & Knows & Base predictor & Accepts if \\
+\midrule
+Aleatoric & $\theta$ & $h(x,\theta)$ & $a_*(x,\theta)\le\varepsilon$ \\
+Bayesian & $D$ & $H_*(x,D)$ & $T_*(x,D)\le\varepsilon$ \\
+Epistemic & $D$ & $H_*(x,D)$ & $E_*(x,D)\le\delta$ \\
+\bottomrule
+\end{tabular}
+\caption{The three reject-option predictors share one template and differ in
+the thresholded uncertainty. $T_*=A_*+E_*$; the cost $\varepsilon$ is a
+tolerated loss, $\delta$ a tolerated excess loss over the best achievable.}
+\label{tab:predictors}
+\end{table}
+
+\paragraph{The cost-based problems.}
+All three predictors solve a problem of the same form: an accepted prediction
+pays a penalty, a rejection pays a fixed cost, and the expected payment is
+minimized. They differ in the penalty (Table~\ref{tab:predictors}).
+\emph{(i)~Aleatoric}~\cite{Chow-RejectOpt-TIT1970}: $\theta$ is known, the
+penalty is the conditional risk $r(a\mid x,\theta)$ and the rejection cost is
+$\varepsilon$; the optimum predicts $h(x,\theta)$ and accepts iff
+$a_*(x,\theta)\le\varepsilon$. \emph{(ii)~Bayesian}: only $D$ is known and the
+penalty is the total uncertainty $T(x,D,a)$; the optimum predicts
+\begin{equation}
+H_*(x,D)\in\argmin_{a\in\SA} T(x,D,a)
+\label{eq:bayes-pred}
+\end{equation}
+and accepts iff $T_*(x,D)=T(x,D,H_*(x,D))\le\varepsilon$.
+\emph{(iii)~Epistemic}: only $D$ is known and the penalty is the expected
+regret. For a base predictor $H$ and a selector $C$, the objective is
+\begin{equation}
+R_E(H,C)=\E_{(x,D)}\big[C\,E(x,D,H)+(1-C)\,\delta\big],
+\label{eq:RE}
+\end{equation}
+with $C=C(x,D)$, $H=H(x,D)$ and the expectation over the marginal $p(x,D)$.
+
+\begin{proposition}[Epistemic reject-option predictor]
+\label{prop:optimal}
+The objective~\eqref{eq:RE} is minimized by the Bayesian base predictor
+$H_*$ of~\eqref{eq:bayes-pred} and the selector
+$C_E(x,D)=\mathbf{1}\{E_*(x,D)\le\delta\}$, where
+$E_*(x,D)=E(x,D,H_*(x,D))=T_*(x,D)-A_*(x,D)$.
+\end{proposition}
+
+\begin{proof}
+The objective decomposes over $(x,D)$. By~\eqref{eq:decomp}, $E$ and $T$
+differ by a term that is independent of the action, so both are minimized by
+$H_*$; given $H_*$, accepting costs $E_*$ and rejecting costs $\delta$.
+\end{proof}
+
+The argument is elementary, and that is the point: the epistemic predictor
+shares the base predictor of the Bayesian one, so the two differ \emph{only}
+in which inputs they reject, and they differ exactly by the aleatoric term
+$A_*$. An input with large $A_*$ and small $E_*$ is rejected by the Bayesian
+predictor although no predictor could do better on it; an input with small
+$T_*$ is accepted by both. The costs have different units, which is why we
+keep two symbols: $\varepsilon$ is a tolerated \emph{loss}, whereas $\delta$
+is a tolerated \emph{excess loss} relative to the best achievable from $x$.
+The cost-based, bounded-regret and bounded-coverage formulations share their
+optimal selectors, as for the risk~\cite{Franc-OptimalRejOpt-JMLR2023}, and
+the two rules are the end points of a one-parameter family that thresholds
+$(1-\lambda)A_*+\lambda E_*$~\cite{Paplham-EvalEpistemic-NeurIPS2026}.
+
+\paragraph{Value of information.}
+$E_*(x,D)$ is the amount by which the expected loss at $x$ would drop if
+$\theta$ were revealed before acting: the expected value of perfect
+information about $\theta$ for the decision at
+$x$~\cite{Raiffa-Applied-1961}. The epistemic predictor therefore abstains
+when knowing the data-generating distribution would be worth more than
+$\delta$ for this decision.
+
+%% ------------------------------------------------------------------
+\section{Properties}
+\label{sec:properties}
+
+\subsection{The Score Depends on the Loss}
+
+Write $p_\theta=p(\cdot\mid x,\theta)$ and $\bar p=\E_{\theta\sim p(\theta\mid
+x,D)}\,p_\theta=p(\cdot\mid x,D)$, and let $G(p)=\inf_{a\in\SA}\E_{y\sim
+p}\,\ell(y,a)$ be the Bayes risk of a belief $p$, a concave function.
+
+\begin{proposition}[Loss-specific forms]
+\label{prop:losses}
+$T_*=G(\bar p)$, $A_*=\E_\theta\, G(p_\theta)$ and
+$E_*=G(\bar p)-\E_\theta\, G(p_\theta)$, the Jensen gap of $G$. In particular:
+\begin{enumerate}
+\item[(a)] log loss, $\SA$ the distributions over $\SY$:
+$E_*=I(y;\theta\mid x,D)$, the mutual information;
+\item[(b)] squared loss, $\SY=\SA=\Re$:
+$E_*=\mathrm{Var}_\theta\big(\E_{y\sim p_\theta}\,y\big)$; Brier score:
+$E_*=\E_\theta\|p_\theta-\bar p\|_2^2$;
+\item[(c)] 0/1 loss: $E_*=\E_\theta\max_y p_\theta(y)-\max_y\bar p(y)$;
+\item[(d)] cost matrix $\ell(y,a)$ with finitely many actions:
+$E_*=\min_a\sum_y\bar p(y)\,\ell(y,a)-\E_\theta\min_a\sum_y p_\theta(y)\,\ell(y,a)$.
+\end{enumerate}
+Moreover, $E_*(x,D)=0$ if and only if the Bayesian action $H_*(x,D)$ is
+Bayes-optimal under almost every $\theta$ of the posterior.
+\end{proposition}
+
+Cases (a) and (b) recover the entropy- and variance-based measures used with
+Bayesian neural networks~\cite{Depeweg-Decompos-ICML2018,Houlsby-BALD-2011}
+and place them in one decision problem: each is the optimal rejection score
+for its own loss. Cases (c) and (d) are the ones a classifier with a reject
+option usually needs, and there the optimal score is \emph{not} mutual
+information. The last statement explains the difference. Under a strictly
+proper loss such as the log loss, the Bayesian action is optimal under
+$\theta$ only if $p_\theta=\bar p$, so any disagreement among the plausible
+models counts. Under the 0/1 loss it is optimal as soon as $p_\theta$ and
+$\bar p$ have the same most probable class: models that disagree about the
+probabilities but agree about the decision carry no epistemic uncertainty.
+Mutual information rejects such inputs; the 0/1 regret does not.
+Section~\ref{sec:experiments} measures what this costs.
+
+\subsection{What an Acceptance Guarantees}
+
+Let the model be well specified: $\theta\sim p(\theta)$, $D\sim
+p(D\mid\theta)$ and $(x,y)\sim p(x,y\mid\theta)$. The \emph{realized regret}
+of the Bayesian predictor on a test example is
+$\Delta=\ell(y,H_*(x,D))-\ell(y,h(x,\theta))$, and for a selector $C$ with
+positive coverage $\E[C]$ the \emph{selective regret} is
+$\mathrm{Re}(C)=\E[C\,\Delta]/\E[C]$, the regret averaged over the accepted
+inputs.
+
+\begin{proposition}[Calibration and guarantee]
+\label{prop:guarantee}
+Under a well-specified model, every selector $C(x,D)\in[0,1]$ with positive
+coverage satisfies
+\begin{equation}
+\mathrm{Re}(C)=\frac{\E_{(x,D)}\big[C(x,D)\,E_*(x,D)\big]}{\E_{(x,D)}\big[C(x,D)\big]} .
+\label{eq:calibration}
+\end{equation}
+Consequently $\mathrm{Re}(C_E)\le\delta$ for the epistemic selector with cost
+$\delta$, and among all selectors with a given coverage the threshold on
+$E_*$ has the smallest selective regret.
+\end{proposition}
+
+\begin{proof}
+$\E[\Delta\mid x,D]=E_*(x,D)$ by~\eqref{eq:E}, since $y$ is independent of
+$D$ given $(x,\theta)$. The tower property gives
+$\E[C\Delta]=\E[C\,E_*]$, hence~\eqref{eq:calibration}. On the accepted inputs
+$E_*\le\delta$, and accepting the inputs with the smallest $E_*$ minimizes the
+numerator for a fixed denominator.
+\end{proof}
+
+Equation~\eqref{eq:calibration} has a practical reading: the right-hand side
+contains no labels. The regret--coverage curve of the predictor can be
+computed from unlabeled deployment inputs, and $\delta$ can be set either
+directly, as a tolerated excess loss, or indirectly, as the threshold that
+attains a target coverage or a target selective regret. The guarantee is an
+\emph{expectation}, over the prior as well as the data: it bounds neither the
+regret of an individual prediction nor the regret for one fixed $\theta$, and
+it presupposes a well-specified prior and likelihood.
+Section~\ref{sec:experiments} tests~\eqref{eq:calibration} on real labels and
+shows how it fails under misspecification.
+
+\subsection{Behaviour as Data Grow}
+
+\begin{proposition}[Large-sample limit]
+\label{prop:limit}
+Let $\SY$ be finite, $G$ continuous on the probability simplex (as for every
+bounded loss and for the log loss), and $\theta\mapsto p(\cdot\mid x,\theta)$
+continuous. If the posterior $p(\theta\mid x,D_m)$ concentrates at the
+data-generating parameter $\theta^\star$ as $m\to\infty$, then
+\begin{equation}
+E_*(x,D_m)\to 0\quad\text{and}\quad T_*(x,D_m)\to a_*(x,\theta^\star).
+\end{equation}
+\end{proposition}
+
+Hence, for every $\delta>0$, the epistemic predictor eventually accepts every
+such input, and its coverage tends to one. The Bayesian predictor instead
+converges to Chow's rule for the true distribution and keeps rejecting the
+ambiguous inputs, with limiting coverage $\Pr_x\{a_*(x,\theta^\star)\le\varepsilon\}$
+(if this probability is continuous in $\varepsilon$). The two predictors thus
+answer different questions even asymptotically: the epistemic rejection rate
+measures how much is still to be learned and vanishes, the Bayesian one
+measures how hard the problem is and does not. Proofs of
+Propositions~\ref{prop:losses} and~\ref{prop:limit} are in the supplementary
+material.
+
+%% ------------------------------------------------------------------
+\section{Experiments}
+\label{sec:experiments}
+
+Proposition~\ref{prop:optimal} implies that, in a well-specified model, no
+score beats $E_*$ in \emph{expected} regret. The experiments address what it
+leaves open: (i)~how much is gained over total uncertainty and over other
+epistemic scores; (ii)~whether a score computed from a learned model ranks the
+regret \emph{realized on real labels}; and (iii)~what happens when the model
+is wrong. To measure regret we need the reference predictor $h(x,\theta)$, so
+we use two settings in which it is known. In both, the posterior is exact, so
+the results concern the formulation and not an approximation of the
+posterior.
+
+\paragraph{Metrics.} A score $s$ orders the test inputs; at coverage $\kappa$
+the fraction $\kappa$ with the lowest score is accepted. The selective risk
+and the selective regret are the mean loss and the mean realized regret of
+the accepted inputs, and AuRC and AuReC are their averages over the
+coverage~\cite{Geifman-SelClassif-NIPS2017,Paplham-EvalEpistemic-NeurIPS2026}.
+Unless stated otherwise, all scores are paired with the same Bayesian base
+predictor, so two selectors differ only in the order of rejection and have
+the same regret at full coverage, which is also the AuReC of a random order.
+
+\subsection{Illustration: Linear Regression}
+\label{sec:regression}
+
+Figure~\ref{fig:regression} shows the three predictors of
+Table~\ref{tab:predictors} for Bayesian linear regression with known
+heteroscedastic noise variance $v(x)$ and the squared loss, where everything
+is in closed form~\cite{Bishop-PRML-2006}: $A_*(x,D)=v(x)$,
+$E_*(x,D)=\phi(x)^\top\Sigma_m\phi(x)$ with $\Sigma_m$ the posterior
+covariance, and $T_*=A_*+E_*$ (details in the supplementary material). The
+aleatoric predictor rejects where the noise is large, irrespective of the
+data. The epistemic predictor accepts around the training inputs and rejects
+away from them, although the noise there may be small. The Bayesian predictor
+rejects wherever either is large.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/regression.pdf}
+\caption{Accept and reject regions of the three predictors on heteroscedastic
+Bayesian linear regression (squared loss, $m=10$). Top: predictions with
+bands of $\pm$ the square root of the thresholded uncertainty. Bottom: the
+aleatoric (green), epistemic (blue) and total (orange) uncertainty and the
+rejection cost; the thresholded one is drawn thick.}
+\label{fig:regression}
+\end{figure*}
+
+\subsection{Label-Prior Shift}
+\label{sec:labelshift}
+
+\paragraph{Setting.} A classifier trained on a source distribution is
+deployed where the class proportions differ and the class-conditional
+distributions are unchanged~\cite{Saerens-AdjustPrior-NECO2002}. The unknown
+parameter $\theta$ is the target label prior, and $D$ is a set of $m$
+\emph{unlabeled} target inputs. With the source posterior $\ptr(y\mid x)$ and
+prior $\ptr(y)$, the model is $p(y\mid x,\theta)\propto\ptr(y\mid
+x)\,\theta_y/\ptr(y)$ and $p(x\mid\theta)\propto\sum_y\ptr(y\mid
+x)\,\theta_y/\ptr(y)$, which gives the posterior over $\theta$ in the manner
+of Bayesian quantification~\cite{Ziegler-BayesianQuant-TMLR2024}. The setting
+suits our purpose for two reasons. The reference predictor is the plug-in rule
+at the true prior, which is available when the shift is simulated, and the
+regret can be evaluated on the real labels. And risk and regret decouple:
+inputs that are ambiguous need not be the ones whose prediction depends on
+the unknown prior. The parameter is global, however; a local parameter is the
+subject of Section~\ref{sec:local}.
+
+\paragraph{Protocol.} We use CIFAR-10, CIFAR-100~\cite{Krizhevsky-CIFAR-2009},
+Fashion-MNIST~\cite{Xiao-FashionMNIST-2017} and five MedMNIST
+datasets~\cite{Yang-MedMNIST-SD2023}. A network (LeNet or ResNet-18) is
+trained on the training split and calibrated by bias-corrected temperature
+scaling~\cite{Alexandari-BCTS-ICML2020}. The prior $p(\theta)$ is uniform on
+$C=500$ points drawn from a Dirichlet distribution with total concentration
+20 that favours the two classes with the highest validation error. A finite
+support makes every posterior quantity an exact finite sum, so no sampler and
+no sampling error are involved. In a trial, $\theta^\star$ is drawn from
+$p(\theta)$ and $m+1$ test examples are drawn with class frequencies
+$\theta^\star$; each in turn is the query, the inputs of the others form $D$.
+For each $m$ we pool $20{,}000$ queries from at least 200 trials and report
+95\% bootstrap intervals that resample trials. The realized regret of a
+query is $\ell(y,H_*(x,D))-\ell(y,h(x,\theta^\star))$ with its real label $y$.
+The score never sees $\theta^\star$ or $y$.
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l rrrr rrrr rrrr@{}}
+\toprule
+& \multicolumn{4}{c}{$m=1$} & \multicolumn{4}{c}{$m=10$} & \multicolumn{4}{c}{$m=100$}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(l){10-13}
+Dataset & Random & Total & MI & Epist. & Random & Total & MI & Epist. & Random & Total & MI & Epist.\\
+\midrule
+\tabinput{tables/labelshift_main.tex}
+\bottomrule
+\end{tabular}
+\caption{Label-prior shift, 0/1 loss, well-specified model: AuReC$\times
+10^3$ (lower is better) when rejecting by total uncertainty $T_*$ (the
+Bayesian predictor), mutual information (MI) and the epistemic uncertainty
+$E_*$ of the 0/1 loss; Random is the regret without rejection. All selectors
+use the same base predictor. Bold: best; $\dagger$: the paired 95\% bootstrap
+interval of the difference to $E_*$ excludes zero. Last row: number of
+datasets on which $E_*$ is significantly better\,/\,worse.}
+\label{tab:labelshift}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/labelshift.pdf}
+\caption{Label-prior shift. Left two panels: AuReC against the adaptation set
+size $m$ for four rejection rules (bands: 95\% bootstrap intervals). Right
+two panels: the selective regret predicted from unlabeled data by
+Equation~\eqref{eq:calibration} against the regret realized on the real
+labels, traced over the coverage, one curve per dataset; on the diagonal the
+prediction is exact.}
+\label{fig:labelshift}
+\end{figure*}
+
+\paragraph{Scores.} We compare the epistemic uncertainty $E_*$ of the
+evaluated loss with the total uncertainty $T_*$, i.e., the Bayesian
+reject-option predictor; with two loss-agnostic epistemic scores computed
+from the same posterior, the mutual information and the Brier epistemic
+uncertainty (Proposition~\ref{prop:losses}a,b); with the aleatoric term
+$A_*$; and with the plug-in rule at the MAP estimate of $\theta$, which
+thresholds its own confidence.
+
+\paragraph{Results.} Table~\ref{tab:labelshift} and
+Figure~\ref{fig:labelshift} (left) summarize the well-specified case; all
+scores and sizes are in the supplementary material. Rejecting by $E_*$ gives
+the lowest AuReC in every cell of the table (tied where the regret has
+vanished). Over all \cellsCorr{} pairs of
+dataset and adaptation size, it is significantly better than the Bayesian
+predictor in \winCorrT{} and never significantly worse, and the Bayesian
+predictor has a \ratioCorrT{} times larger AuReC in the median. Mutual
+information is \emph{not} a substitute: it is significantly worse than $E_*$
+in \winCorrMI{} pairs (median ratio \ratioCorrMI{}) and in most cases also
+worse than total uncertainty, because under the 0/1 loss it rejects inputs on which
+the plausible priors disagree about the probabilities but not about the
+decision. The MAP plug-in, which ignores the uncertainty about $\theta$, is
+worse still (significantly in \winCorrMap{} pairs). As
+Proposition~\ref{prop:limit} predicts, the regret and the differences vanish
+as $m$ grows. The ranking reverses for the risk: the Bayesian predictor has
+the lower AuRC in \aurcT{} of the \cellsCorr{} pairs. The two predictors
+optimize different objectives, and the choice between them is a choice of
+objective.
+
+\paragraph{Calibration.} Figure~\ref{fig:labelshift} (third panel) tests
+Equation~\eqref{eq:calibration}: the selective regret predicted from the
+unlabeled inputs is plotted against the regret realized on the real labels.
+The identity is not guaranteed here, because the calibrated network is only a
+proxy of the source posterior. It holds approximately, with a bias: over all
+datasets and sizes, the median ratio of predicted to realized regret at full
+coverage is \calibCorr{} (a median deviation by a factor of \offCorr{}), and
+the prediction is too optimistic mainly on OrganSMNIST.
+
+\begin{table}[t]
+\centering
+\setlength{\tabcolsep}{1.7pt}
+\small
+\begin{tabular}{@{}l rrr rrr rrr@{}}
+\toprule
+& \multicolumn{3}{c}{Wrong centre} & \multicolumn{3}{c}{Flat prior} & \multicolumn{3}{c}{Overconf.\ post.}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+ & $E_*$ & $T_*$ & p/r & $E_*$ & $T_*$ & p/r & $E_*$ & $T_*$ & p/r\\
+\midrule
+\tabinput{tables/labelshift_misspec.tex}
+\bottomrule
+\end{tabular}
+\caption{Misspecified models, $m=10$: AuReC$\times 10^3$ of the epistemic and
+the Bayesian selector against the fixed true-prior reference, and the ratio
+p/r of predicted to realized regret at full coverage (1: calibrated; --:
+realized regret below $2\cdot 10^{-3}$). Bold: significantly better of the
+two. The realized regret can be negative, since the reference rule relies on
+the same imperfect source posterior.}
+\label{tab:misspec}
+\end{table}
+
+\paragraph{Misspecification.} We repeat the experiment with a model that is
+wrong in one of three ways while the reference stays fixed at the true-prior
+plug-in rule on the calibrated posterior: the prior is centred on the
+training prior instead of the hard classes; the prior is a flat Dirichlet; or
+the label posterior is overconfident (calibrated logits scaled by two). In
+all three, $\theta^\star$ lies outside the support of the model
+(Table~\ref{tab:misspec}, Figure~\ref{fig:labelshift} right). Two effects
+must be kept apart. The \emph{guarantee} degrades: the predicted regret
+deviates from the realized one by a median factor of \offCentre{},
+\offFlat{} and \offPost{}, against \offCorr{} for the correct model, and
+with a wrong prior centre or an overconfident posterior it is too optimistic
+(median ratio \calibCentre{} and \calibPost{}), so an acceptance no longer
+certifies a regret below $\delta$. The \emph{ranking} is more robust to the
+prior than to the likelihood. With a wrong prior, the advantage of $E_*$ over
+$T_*$ shrinks but mostly persists: over all sizes it is significantly better
+in \winCentreT{} (wrong centre) and \winFlatT{} (flat) of \cellsCentre{}
+pairs and significantly worse in \loseCentreT{} and \loseFlatT{}. With an overconfident posterior the advantage is lost and
+often reversed: $E_*$ is significantly better in \winPostT{} pairs and
+significantly worse in \losePostT{}. A miscalibrated likelihood distorts the regret estimate itself,
+whereas the total uncertainty still benefits from its aleatoric term. The
+epistemic predictor thus depends on the quality of the posterior more than
+the Bayesian one does. This agrees with the finding of
+\citet{Paplham-EvalEpistemic-NeurIPS2026} that, under the 0/1 loss, the
+epistemic estimates of approximate deep-learning posteriors identify regret
+worse than their total estimates.
+
+\paragraph{Cost-sensitive loss.} The formulation is loss-aware, which matters
+when errors have unequal costs. We repeat the well-specified experiment with
+$\ell(y,a)=c_y\mathbf{1}\{y\neq a\}$, where $c_y=10$ for the two hard classes
+and $1$ otherwise, and rank the cost-sensitive predictions by the matched
+$E_*$, by the 0/1 epistemic uncertainty, and by mutual information (table in
+the supplementary material). The matched score is significantly better than
+the 0/1 score in \winCostZo{} and worse in \loseCostZo{} of \cellsCost{}
+pairs (median AuReC ratio \ratioCostZo{}), significantly better than mutual
+information in \winCostMI{} (ratio \ratioCostMI{}), and significantly better
+than the cost-sensitive total uncertainty in \winCostT{} and worse in
+\loseCostT{}. A loss-agnostic
+epistemic score cannot know which disagreements among the plausible models
+are expensive.
+
+\subsection{Local Epistemic Uncertainty}
+\label{sec:local}
+
+\paragraph{Setting.} In the motivating scenario the uncertainty is local:
+some regions of the input space are poorly covered by the training data. To
+obtain such a task with a known reference, we quantize the inputs of each
+dataset into $K$ cells ($30\le K\le300$) by $k$-means on the outputs of the
+pretrained network and take the empirical distribution of the evaluation
+pool as the population, so that the true conditional $p^\star(y\mid\text{cell})$
+is known exactly. A learner receives $m$ labeled examples whose inputs follow
+an imbalanced distribution over the cells (a log-normal tilt of the
+population), so that some cells are densely and others barely covered. The
+learner is the conjugate model with an independent symmetric Dirichlet prior
+per cell, whose concentration is set by empirical Bayes on the training set;
+the posterior is exact. Since the reference is known, risk and regret are
+computed in closed form, without label noise. We report the normalized
+AuReC, which is 0 for the ordering by the true regret and 1 for a random
+one~\cite{Geifman-BiasReduced-ICLR2019}, averaged over 50 training sets, and
+add as a density-type baseline the inverse number of training examples in
+the cell.
+
+\begin{table}[t]
+\centering
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}ll rrrrr@{}}
+\toprule
+Loss & $m/K$ & $T_*$ & $E_*$ & MI & \multicolumn{1}{c}{$\ast$} & Count\\
+\midrule
+\tabinput{tables/local_compact.tex}
+\bottomrule
+\end{tabular}
+\caption{Local benchmark: normalized AuReC (0: oracle, 1: random), mean over
+eight datasets, for $m/K$ labels per cell on average. $T_*$ and $E_*$ are the
+total and epistemic uncertainty of the evaluated loss. Column $\ast$: Brier
+epistemic uncertainty for the 0/1 loss, 0/1 epistemic uncertainty for the
+cost-sensitive loss. Per-dataset results are in the supplementary material.}
+\label{tab:local}
+\end{table}
+
+\paragraph{Results.} Table~\ref{tab:local} shows that, for the 0/1 loss,
+$E_*$ is the best score on average at every training-set size, ahead of the
+mutual information, the Brier epistemic uncertainty and the count. The count is a poor proxy
+because it ignores how close the decision is: a sparsely covered cell with one
+dominant class has little regret. The gain over total uncertainty is small
+when labels are very scarce ($E_*$ is better on \locwinZoTwo{} of 8 datasets
+at two labels per cell) and grows with the training set (\locwinZoTen{} and
+\locwinZoFifty{} of 8 at 10 and 50). With little data the epistemic term
+dominates the total uncertainty, the two scores order the inputs alike, and
+total uncertainty is a reasonable surrogate, in line with the observation of
+\citet{Paplham-EvalEpistemic-NeurIPS2026} that risk and regret are strongly
+correlated on most current benchmarks. With more data the aleatoric term
+dominates $T_*$ and the orderings separate. For the cost-sensitive loss the
+trend is the same but starts later: $E_*$ is better than $T_*$ on
+\locwinCostTwo{}, \locwinCostTen{} and \locwinCostFifty{} of 8 datasets at
+2, 10 and 50 labels per cell. With scarce data the symmetric prior is a poor
+model for this loss: the predicted regret exceeds the true one by a median
+factor of \loccalCostTwo{} at two labels per cell, against \loccalZoTwo{}
+for the 0/1 loss. In a control in which the reference
+is drawn from the prior of the learner, so that the model is exactly correct,
+$E_*$ is the best score on all datasets and sizes for both losses, and the
+predicted regret matches the true one (ratios between \synthlo{} and
+\synthhi{}).
+
+%% ------------------------------------------------------------------
+\section{Conclusions}
+\label{sec:conclusions}
+
+We formulated reject-option prediction for the case in which a prediction
+should be withheld because the model knows too little, not because the input
+is ambiguous. Charging accepted predictions their regret relative to the
+predictor that knows the data-generating distribution yields a rule with the
+template of Chow's and the Bayesian predictor, which thresholds the expected
+value of perfect information about the parameter. The formulation selects
+the epistemic score that matches the loss, and it makes the meaning of an
+acceptance precise: under a well-specified model, the excess loss over the
+best achievable prediction is at most $\delta$ on average, and it can be
+monitored on unlabeled data. In experiments with a known reference, the
+matched score identified regret better than total uncertainty, mutual
+information and a density-type score.
+
+\paragraph{Limitations.} The guarantee is Bayesian: it is an average over
+the prior and it requires a well-specified model. Our experiments show that
+a wrong prior breaks the calibration of the regret estimate but largely
+preserves the ranking, whereas a miscalibrated likelihood can remove the
+advantage over total uncertainty. Both benchmarks use exact posteriors of
+simple models built on top of a pretrained network; with approximate
+posteriors of deep networks, estimating $E_*$ well remains an open
+problem~\cite{Paplham-EvalEpistemic-NeurIPS2026}. When training data are very
+scarce, $E_*$ and $T_*$ order the inputs similarly and the two predictors
+differ little. Finally, an epistemic rejection says that a better-informed
+predictor would do better on this input; it does not say that labeling this
+input is the most effective way to obtain one.
+
+\bibliographystyle{named}
+\bibliography{erop}
+
+\end{document}

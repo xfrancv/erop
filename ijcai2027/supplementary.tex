@@ -1,0 +1,406 @@
+%%%% supplementary.tex -- supplementary material for "Epistemic Reject Option Prediction"
+
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+\usepackage{ijcai27}
+\usepackage{times}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\input{macros}
+
+\pdfinfo{
+/TemplateVersion (IJCAI.2027.0)
+}
+
+\title{Supplementary Material for\\ Epistemic Reject Option Prediction}
+\author{Anonymous Authors}
+
+\begin{document}
+\maketitle
+\onecolumn
+\appendix
+
+\section{Proofs}
+
+Throughout, $p_\theta=p(\cdot\mid x,\theta)$, $\pi=p(\theta\mid x,D)$ is the
+posterior given the query input and the training set, $\bar
+p=\E_{\theta\sim\pi}\,p_\theta=p(\cdot\mid x,D)$, and $G(p)=\inf_{a\in\SA}\E_{y\sim
+p}\,\ell(y,a)$. We assume that the infimum is attained, so that $h(x,\theta)$
+and $H_*(x,D)$ exist, and that all expectations are finite.
+
+\subsection{Proposition 1}
+
+The objective is
+$R_E(H,C)=\E_{(x,D)}\big[C(x,D)\,E(x,D,H(x,D))+(1-C(x,D))\,\delta\big]$. The
+integrand depends on $H$ and $C$ only through their values at $(x,D)$, so
+$R_E$ is minimized by minimizing the integrand for every $(x,D)$. Fix
+$(x,D)$. For any value $c\in\{0,1\}$ of the selector, the integrand is
+non-decreasing in $E(x,D,a)$, $a=H(x,D)$, and
+$E(x,D,a)=T(x,D,a)-A_*(x,D)$ where $A_*(x,D)$ does not depend on $a$. Hence
+$a=H_*(x,D)\in\argmin_a T(x,D,a)$ is optimal for every $c$. With this action,
+the integrand equals $E_*(x,D)$ for $c=1$ and $\delta$ for $c=0$, so
+$c=\mathbf{1}\{E_*(x,D)\le\delta\}$ is optimal. \qed
+
+\subsection{Proposition 2}
+
+\emph{General form.} By Fubini's theorem,
+$T(x,D,a)=\E_{\theta\sim\pi}\E_{y\sim p_\theta}\ell(y,a)=\E_{y\sim\bar
+p}\,\ell(y,a)$, so $T_*=\min_a T(x,D,a)=G(\bar p)$. By definition
+$a_*(x,\theta)=G(p_\theta)$ and $A_*=\E_{\theta\sim\pi}G(p_\theta)$, hence
+$E_*=G(\bar p)-\E_{\theta\sim\pi}G(p_\theta)$. $G$ is an infimum of functions
+that are linear in $p$ and therefore concave, so $E_*\ge 0$ by Jensen's
+inequality.
+
+\emph{(a) Log loss.} With $\ell(y,a)=-\log a(y)$ and $a$ ranging over the
+distributions on $\SY$, Gibbs' inequality gives $G(p)=\mathcal{H}(p)$, the
+Shannon entropy, attained at $a=p$. Then $E_*=\mathcal{H}(\bar
+p)-\E_{\theta}\mathcal{H}(p_\theta)=\E_\theta\,\mathrm{KL}(p_\theta\,\|\,\bar
+p)=I(y;\theta\mid x,D)$.
+
+\emph{(b) Squared loss and Brier score.} For $\ell(y,a)=(y-a)^2$,
+$G(p)=\mathrm{Var}_{y\sim p}(y)$, attained at the mean, and by the law of
+total variance $E_*=\mathrm{Var}_{\bar
+p}(y)-\E_\theta\mathrm{Var}_{p_\theta}(y)=\mathrm{Var}_\theta(\E_{y\sim
+p_\theta}y)$. For the Brier score $\ell(y,a)=\|a-e_y\|_2^2$ with $e_y$ the
+one-hot vector, $\E_{y\sim p}\ell(y,a)=\|a-p\|_2^2+1-\|p\|_2^2$, so
+$G(p)=1-\|p\|_2^2$ and $E_*=\E_\theta\|p_\theta\|_2^2-\|\bar
+p\|_2^2=\E_\theta\|p_\theta-\bar p\|_2^2$.
+
+\emph{(c) 0/1 loss.} $\E_{y\sim p}\mathbf{1}\{y\neq a\}=1-p(a)$, so
+$G(p)=1-\max_y p(y)$ and $E_*=\E_\theta\max_y p_\theta(y)-\max_y\bar p(y)$.
+
+\emph{(d) Cost matrix.} $G(p)=\min_a\sum_y p(y)\ell(y,a)$ by definition.
+
+\emph{Zero epistemic uncertainty.} By~(4) of the paper,
+$E_*=\E_{\theta\sim\pi}\big[r(H_*\mid x,\theta)-a_*(x,\theta)\big]$ with a
+non-negative integrand. The expectation vanishes iff the integrand vanishes
+$\pi$-almost surely, i.e., iff $H_*(x,D)\in\argmin_a r(a\mid x,\theta)$ for
+$\pi$-almost every $\theta$. For a strictly proper scoring rule the minimizer
+of $r(\cdot\mid x,\theta)$ is unique and equal to $p_\theta$, so this requires
+$p_\theta=\bar p$ almost surely; for the 0/1 loss it requires only that
+$H_*(x,D)$ is a most probable class of $p_\theta$. \qed
+
+\subsection{Proposition 3}
+
+The model is well specified, so $(\theta,D,x,y)$ are jointly distributed as
+$p(\theta)\,p(D\mid\theta)\,p(x,y\mid\theta)$, and the conditional distribution
+of $(\theta,y)$ given $(x,D)$ is $p(\theta\mid x,D)\,p(y\mid x,\theta)$. Hence
+\[
+\E[\Delta\mid x,D]=\E_{\theta\sim\pi}\,\E_{y\sim p_\theta}\big[\ell(y,H_*(x,D))-\ell(y,h(x,\theta))\big]=E_*(x,D).
+\]
+Since $C$ is a function of $(x,D)$, the tower property gives
+$\E[C\Delta]=\E[C\,\E[\Delta\mid x,D]]=\E[C\,E_*]$; dividing by $\E[C]$ gives
+the identity. For $C=C_E$ the integrand $C_E\,E_*$ is at most $\delta\,C_E$,
+so $\mathrm{Re}(C_E)\le\delta$. Finally, among selectors with coverage
+$\E[C]=\kappa$, minimizing $\mathrm{Re}(C)$ is minimizing $\E[C\,E_*]$, a
+linear functional of $C$ under a linear constraint; by the Neyman--Pearson
+argument its minimizer accepts the inputs with the smallest $E_*$, randomizing
+on the boundary if $E_*$ has an atom there. \qed
+
+\emph{Remark (a randomized selector is covered).} If $C$ takes values in
+$[0,1]$ and the acceptance is randomized independently of $(\theta,y)$ given
+$(x,D)$, the same computation applies.
+
+\subsection{Proposition 4}
+
+Let $\pi_m=p(\theta\mid x,D_m)$ converge weakly to the point mass at
+$\theta^\star$, which is what posterior consistency
+means~\cite{Ghosal-Fundamentals-2017}. For each $y\in\SY$ the map
+$\theta\mapsto p(y\mid x,\theta)$ is continuous and bounded by one, so $\bar
+p_m(y)=\int p(y\mid x,\theta)\,d\pi_m(\theta)\to p(y\mid x,\theta^\star)$; as
+$\SY$ is finite, $\bar p_m\to p_{\theta^\star}$ in the simplex. $G$ is
+continuous on the simplex, which is compact, so $G(\bar p_m)\to
+G(p_{\theta^\star})$ and $\theta\mapsto G(p_\theta)$ is bounded and
+continuous, whence $\int G(p_\theta)\,d\pi_m(\theta)\to G(p_{\theta^\star})$.
+By Proposition~2, $T_*(x,D_m)=G(\bar p_m)\to
+G(p_{\theta^\star})=a_*(x,\theta^\star)$ and
+$E_*(x,D_m)=G(\bar p_m)-\int G(p_\theta)\,d\pi_m\to 0$.
+
+$G$ is continuous whenever the loss is bounded, $|\ell|\le B$: then
+$|G(p)-G(p')|\le B\,\|p-p'\|_1$, because each $p\mapsto\E_{y\sim p}\ell(y,a)$
+is $B$-Lipschitz in the $\ell_1$ norm and an infimum of $B$-Lipschitz
+functions is $B$-Lipschitz. For the log loss $G$ is the Shannon entropy, which
+is continuous on the simplex although the loss is unbounded.
+
+\emph{Coverage.} Suppose the convergence holds for $p(x)$-almost every $x$.
+For $\delta>0$ the indicator $\mathbf{1}\{E_*(x,D_m)\le\delta\}$ then
+converges to one for almost every $x$, and by dominated convergence so does
+the coverage $\Pr_x\{E_*(x,D_m)\le\delta\}$. Likewise
+$\mathbf{1}\{T_*(x,D_m)\le\varepsilon\}\to\mathbf{1}\{a_*(x,\theta^\star)\le\varepsilon\}$
+at every $x$ with $a_*(x,\theta^\star)\neq\varepsilon$; if
+$\Pr_x\{a_*(x,\theta^\star)=\varepsilon\}=0$, the coverage of the Bayesian
+predictor converges to $\Pr_x\{a_*(x,\theta^\star)\le\varepsilon\}$, the
+coverage of Chow's rule. \qed
+
+\emph{Remark (regression).} The squared loss on $\SY=\Re$ is outside the
+assumptions, but in Bayesian linear regression (Section~5.1 of the paper) the
+quantities are explicit: $E_*(x,D_m)=\phi(x)^\top\Sigma_m\phi(x)$ with
+$\Sigma_m=(X^\top S^{-1}X+\Lambda^{-1})^{-1}$, which is $O(1/m)$ whenever
+$\tfrac1m X^\top S^{-1}X$ converges to a positive definite matrix, while
+$T_*(x,D_m)\to v(x)$.
+
+\section{Label-Prior Shift: Details}
+
+\paragraph{Model.} A classifier trained on the source distribution provides
+$\ptr(y\mid x)$ and $\ptr(y)$. Under label shift the target distribution has
+the same class-conditionals and a different label prior $\theta\in\Delta^{Y-1}$,
+so
+\[
+p(y\mid x,\theta)=\frac{\theta_y\,\ptr(y\mid x)/\ptr(y)}{w(x,\theta)},\qquad
+w(x,\theta)=\sum_{y}\frac{\theta_y}{\ptr(y)}\,\ptr(y\mid x),
+\]
+and $p(x\mid\theta)=\ptr(x)\,w(x,\theta)$. For an unlabeled adaptation set
+$D=(x_1,\dots,x_m)$ and a query $x$, the unknown $\ptr(x)$ cancels and
+\[
+p(\theta\mid x,D)\;\propto\;p(\theta)\,w(x,\theta)\prod_{i=1}^{m}w(x_i,\theta).
+\]
+The prior $p(\theta)$ is uniform on a finite set of $C=500$ atoms, so the
+posterior is a normalized vector of $C$ numbers and $T_*$, $A_*$, $E_*$, the
+mutual information and the Brier epistemic uncertainty are finite sums; no
+sampler is used. The MAP plug-in uses $\argmax_\theta
+p(\theta)\prod_i w(x_i,\theta)$.
+
+\paragraph{Prior set.} For each dataset, let $c_1,c_2$ be the two classes with
+the highest validation error of the base classifier, and let $\pi^\circ$ put
+mass $0.2$ on each of them and distribute the remaining $0.6$ over the other
+classes in proportion to the training prior. The atoms are $C=500$ draws from
+$\Dir(20\,\pi^\circ)$. The test prior $\theta^\star$ of a trial is drawn
+uniformly from the atoms, which makes the prior of the model exactly correct.
+In the misspecified arms the model uses instead $500$ draws from
+$\Dir(20\,\ptr(y))$ (wrong centre) or from $\Dir(1,\dots,1)$ (flat), or it
+uses the correct atoms with the tempered posterior
+$\ptr(y\mid x)^{2}/\sum_{y'}\ptr(y'\mid x)^{2}$ (overconfident).
+
+\paragraph{Base classifiers.} LeNet for Fashion-MNIST and a ResNet-18 adapted
+to small inputs for the other datasets, trained for 30 epochs with batch size
+128 and learning rate $10^{-3}$ on 80\% of the training split; the remaining
+20\% serve for checkpoint selection and for calibration by bias-corrected
+temperature scaling with a per-class temperature and bias. The evaluation pool
+is the official test split (validation and test splits merged for the
+MedMNIST datasets). Table~\ref{tab:base} lists the pools.
+
+\paragraph{Protocol.} A trial draws $\theta^\star$, then $m+1$ labeled
+examples from the evaluation pool with class frequencies $\theta^\star$ (with
+replacement, so the sample is i.i.d.\ from the target distribution). Each
+example in turn is the query and the inputs of the other $m$ form the
+adaptation set. For every $m$ we run $N(m)=\max(200,\lceil 20{,}000/(m+1)\rceil)$
+trials and pool $20{,}000$ triplets, the same number from every trial. The
+selective regret at coverage $k/B$ is the mean of
+$\ell(y,H_*(x,D))-\ell(y,h(x,\theta^\star))$ over the $k$ triplets with the
+lowest score; AuReC is its mean over $k$, and AuRC is defined in the same way
+with the loss. Ties are broken at random. Confidence intervals come from 200
+bootstrap replicates that resample trials (triplets of one trial share their
+adaptation set and are dependent); all scores are evaluated on the same
+replicates, so differences are paired. The adaptation sizes are
+$m\in\{0,1,2,5,10,20,50,100,200,500\}$, capped at a tenth of the pool.
+
+\paragraph{Cost-sensitive loss.} $\ell(y,a)=c_y\mathbf{1}\{y\neq a\}$ with
+$c_y=10$ for the two hard classes $c_1,c_2$ and $c_y=1$ otherwise.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Dataset & Classes & Pool size & Error \\
+\midrule
+\tabinput{tables/base.tex}
+\bottomrule
+\end{tabular}
+\caption{Evaluation pools and the error of the calibrated base classifier
+under the source prior.}
+\label{tab:base}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular}{@{}l*{2}{rrrrrrr}@{}}
+\toprule
+& \multicolumn{7}{c}{$m=0$} & \multicolumn{7}{c}{$m=1$}\\
+\cmidrule(lr){2-8}\cmidrule(l){9-15}
+Dataset & Rnd & $T$ & $A$ & MI & Br & MAP & $E$ & Rnd & $T$ & $A$ & MI & Br & MAP & $E$\\
+\midrule
+\tabinput{tables/labelshift_full_a.tex}
+\midrule
+& \multicolumn{7}{c}{$m=10$} & \multicolumn{7}{c}{$m=100$}\\
+\cmidrule(lr){2-8}\cmidrule(l){9-15}
+Dataset & Rnd & $T$ & $A$ & MI & Br & MAP & $E$ & Rnd & $T$ & $A$ & MI & Br & MAP & $E$\\
+\midrule
+\tabinput{tables/labelshift_full_b.tex}
+\bottomrule
+\end{tabular}
+\caption{Label-prior shift, 0/1 loss, well-specified model: AuReC$\times
+10^3$ for all scores. Rnd: random ordering (the regret at full coverage);
+$T$, $A$, $E$: total, aleatoric and epistemic uncertainty of the 0/1 loss;
+MI: mutual information; Br: Brier epistemic uncertainty; MAP: plug-in rule at
+the MAP prior with its own confidence. Bold: best; $\dagger$: the paired 95\%
+bootstrap interval of the difference to $E$ excludes zero. Rows ``E wins /
+loses'': number of datasets on which $E$ is significantly better\,/\,worse.}
+\label{tab:ls-full}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l rrr rrr rrr@{}}
+\toprule
+& \multicolumn{3}{c}{Wrong prior centre} & \multicolumn{3}{c}{Flat prior} & \multicolumn{3}{c}{Overconfident posterior}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Dataset & $E_*$ & $T_*$ & p/r & $E_*$ & $T_*$ & p/r & $E_*$ & $T_*$ & p/r\\
+\midrule
+\tabinput{tables/labelshift_misspec100.tex}
+\bottomrule
+\end{tabular}
+\caption{Misspecified models at $m=100$ (the main text shows $m=10$):
+AuReC$\times 10^3$ and the ratio p/r of predicted to realized regret at full
+coverage. Bold: significantly better of the two.}
+\label{tab:ls-misspec100}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\footnotesize
+\begin{tabular}{@{}l*{3}{rrrrr}@{}}
+\toprule
+& \multicolumn{5}{c}{$m=1$} & \multicolumn{5}{c}{$m=10$} & \multicolumn{5}{c}{$m=100$}\\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}\cmidrule(l){12-16}
+Dataset & Rnd & $T_\ell$ & $E_{0/1}$ & MI & $E_\ell$ & Rnd & $T_\ell$ & $E_{0/1}$ & MI & $E_\ell$ & Rnd & $T_\ell$ & $E_{0/1}$ & MI & $E_\ell$\\
+\midrule
+\tabinput{tables/labelshift_cost.tex}
+\bottomrule
+\end{tabular}
+\caption{Label-prior shift, cost-sensitive loss: AuReC$\times 10^3$ of the
+cost-sensitive regret. $T_\ell$, $E_\ell$: total and epistemic uncertainty of
+the evaluated loss; $E_{0/1}$: epistemic uncertainty of the 0/1 loss; MI:
+mutual information. Notation as in Table~\ref{tab:ls-full}.}
+\label{tab:ls-cost}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/labelshift_all.pdf}
+\caption{Label-prior shift, 0/1 loss, well-specified model: AuReC and AuRC
+against the adaptation set size for all datasets.}
+\label{fig:ls-all}
+\end{figure*}
+
+\section{Local Benchmark: Details}
+
+\paragraph{Construction.} For each dataset, the calibrated class-probability
+vectors of the evaluation pool are clustered by $k$-means into
+$K=\min(300,\max(30,\lfloor N/100\rfloor))$ cells, where $N$ is the pool size;
+the labels are not used. The population is the empirical distribution of the
+pool: the test distribution over cells is $w_c=N_c/N$, and the reference
+conditional $p^\star(y\mid c)$ is the class frequency in cell $c$. A training
+set consists of $m$ examples whose cells are drawn from $p_{\mathrm{tr}}(c)\propto
+w_c\exp(1.5\,z_c)$ with $z_c\sim\mathcal{N}(0,1)$ fixed per dataset, and whose
+labels are drawn from $p^\star(\cdot\mid c)$. We use $m\in\{2K,10K,50K\}$.
+
+\paragraph{Learner.} Independent $\theta_c\sim\Dir(\alpha,\dots,\alpha)$ per
+cell, with $\alpha$ maximizing the Dirichlet--multinomial marginal likelihood
+of the training counts over a grid of 13 values in $[10^{-2},10]$. The
+posterior is $\Dir(\alpha+n_c)$; $\bar p$ is its mean, and the posterior
+expectations in $A_*$, the mutual information and the Brier epistemic
+uncertainty are computed with $1{,}000$ exact posterior samples per cell. The
+count score is $1/(1+\sum_y n_{c,y})$.
+
+\paragraph{Evaluation.} With the prediction $a_c=H_*(c,D)$, the risk of cell
+$c$ is $\sum_y p^\star(y\mid c)\ell(y,a_c)$ and its regret is the risk minus
+$\min_a\sum_y p^\star(y\mid c)\ell(y,a)$; both are exact. A selector accepts
+cells in ascending order of its score, the boundary cell fractionally, and
+the selective regret is integrated over the coverage. The normalized area is
+$(\mathrm{AuReC}(s)-\mathrm{AuReC}_{\mathrm{oracle}})/(\mathrm{AuReC}_{\mathrm{random}}-\mathrm{AuReC}_{\mathrm{oracle}})$,
+where the oracle orders by the true regret and the random ordering has the
+regret at full coverage. We report means over 50 training sets.
+
+\paragraph{Well-specified control.} In the control, $p^\star(\cdot\mid c)$ is
+drawn from $\Dir(0.3,\dots,0.3)$ in every repetition and the learner uses
+$\alpha=0.3$; the model is then exactly correct
+(Table~\ref{tab:local-synth}).
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{@{}l*{3}{rrrrrr}@{}}
+\toprule
+& \multicolumn{6}{c}{2 labels per cell} & \multicolumn{6}{c}{10 labels per cell} & \multicolumn{6}{c}{50 labels per cell}\\
+\cmidrule(lr){2-7}\cmidrule(lr){8-13}\cmidrule(l){14-19}
+Dataset & $T$ & $E$ & MI & Br & Cnt & $A$ & $T$ & $E$ & MI & Br & Cnt & $A$ & $T$ & $E$ & MI & Br & Cnt & $A$\\
+\midrule
+\tabinput{tables/local_01.tex}
+\bottomrule
+\end{tabular}
+\caption{Local benchmark, 0/1 loss: normalized AuReC (0: oracle ordering by
+the true regret, 1: random) per dataset, means over 50 training sets. Cnt:
+count-based score.}
+\label{tab:local-01}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l*{3}{rrrrr}@{}}
+\toprule
+& \multicolumn{5}{c}{2 labels per cell} & \multicolumn{5}{c}{10 labels per cell} & \multicolumn{5}{c}{50 labels per cell}\\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}\cmidrule(l){12-16}
+Dataset & $T_\ell$ & $E_\ell$ & $E_{0/1}$ & MI & Cnt & $T_\ell$ & $E_\ell$ & $E_{0/1}$ & MI & Cnt & $T_\ell$ & $E_\ell$ & $E_{0/1}$ & MI & Cnt\\
+\midrule
+\tabinput{tables/local_cost.tex}
+\bottomrule
+\end{tabular}
+\caption{Local benchmark, cost-sensitive loss: normalized AuReC of the
+cost-sensitive regret.}
+\label{tab:local-cost}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{@{}l*{3}{rrrrrr}@{}}
+\toprule
+& \multicolumn{6}{c}{2 labels per cell} & \multicolumn{6}{c}{10 labels per cell} & \multicolumn{6}{c}{50 labels per cell}\\
+\cmidrule(lr){2-7}\cmidrule(lr){8-13}\cmidrule(l){14-19}
+Dataset & $T$ & $E$ & MI & Br & Cnt & $A$ & $T$ & $E$ & MI & Br & Cnt & $A$ & $T$ & $E$ & MI & Br & Cnt & $A$\\
+\midrule
+\tabinput{tables/local_synth_01.tex}
+\bottomrule
+\end{tabular}
+\caption{Well-specified control of the local benchmark (reference drawn from
+the prior of the learner), 0/1 loss: normalized AuReC.}
+\label{tab:local-synth}
+\end{table*}
+
+\section{Synthetic Regression: Details}
+
+Figure~1 of the paper uses $p(y\mid x,\theta)=\mathcal{N}(y\mid
+\theta^\top\phi(x),v(x))$ with $\phi(x)=(x,1)$, $\theta=(0.5,1)$, known noise
+variance $v(x)=0.1+0.04\,(x+8)^2$, inputs $x\sim\mathcal{N}(0,1)$, $m=10$
+training examples, and the prior $\theta\sim\mathcal{N}(0,10\,I)$. With
+$X=[\phi(x_1),\dots,\phi(x_m)]^\top$ and $S=\mathrm{diag}(v(x_i))$, the
+posterior is $\mathcal{N}(\mu_m,\Sigma_m)$ with $\Sigma_m=(X^\top
+S^{-1}X+\Lambda^{-1})^{-1}$ and $\mu_m=\Sigma_m X^\top S^{-1}y$. Under the
+squared loss, $H_*(x,D)=\phi(x)^\top\mu_m$, $A_*(x,D)=v(x)$,
+$E_*(x,D)=\phi(x)^\top\Sigma_m\phi(x)$ and $T_*=A_*+E_*$. The rejection costs
+in the figure are $\varepsilon=3$ and $\delta=1$. Since $p(x\mid\theta)=p(x)$,
+the posterior does not depend on the query input.
+
+\bibliographystyle{named}
+\bibliography{erop}
+
+\end{document}

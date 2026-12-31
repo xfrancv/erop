@@ -1,0 +1,17 @@
+% Shared macros for erop.tex and supplementary.tex
+\newcommand{\SX}{\mathcal{X}}
+\newcommand{\SY}{\mathcal{Y}}
+\newcommand{\SA}{\mathcal{A}}
+\renewcommand{\Re}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\newcommand{\Dir}{\mathrm{Dir}}
+\newcommand{\ptr}{p_{\mathrm{tr}}}
+\newcommand{\best}[1]{\textbf{#1}}
+% textual citation "Author [year]" in the IJCAI style (no natbib)
+\newcommand{\citet}[1]{\citeauthor{#1}~\shortcite{#1}}
+% \input that is safe inside tabular (expandable primitive)
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1 }
+\makeatother
