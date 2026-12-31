@@ -1,0 +1,139 @@
+% Description of the real-data experiments.
+% Self-contained LaTeX fragment (no preamble); \input into the main paper.
+% Requires amsmath. No figures.
+\section{Experiments on real data}
+\label{sec:real-experiments}
+
+We validate the label-prior adaptation and the reject-option story on six
+image-classification benchmarks: Fashion-MNIST, CIFAR-10, CIFAR-100,
+DermaMNIST, BloodMNIST, and RetinaMNIST. Each dataset carries a designated
+\emph{confusable pair} of classes (e.g.\ shirt/T-shirt for Fashion-MNIST,
+cat/dog for CIFAR-10, melanoma/nevus for DermaMNIST) that the induced label
+shift targets.
+
+\subsection{Setup}
+
+\paragraph{Base predictor.}
+For every dataset we train and calibrate a neural-network base predictor on the
+supervised training split. The architecture defaults per dataset (LeNet for
+Fashion-MNIST; a small-input-adapted ResNet-18 with a $3{\times}3$ stem and no
+max-pool, trained from scratch, for CIFAR and the MedMNIST sets). The training
+split is partitioned class-stratified into a fit part and a model-selection
+part; the best epoch is chosen by validation error, and the logits are
+calibrated on the model-selection part by \emph{bias-corrected temperature
+scaling} (a scalar temperature $T$ together with a per-class bias). Plain
+temperature scaling flattens overconfident logits globally, which inflates the
+mean posterior of rare classes and is misread by the downstream prior inference
+as a genuine prior shift; the per-class bias corrects for this. Calibration
+quality is monitored by a \emph{calibration-consistency check}---the mean
+calibrated posterior of each class over the held-out split divided by that
+class's frequency, which is $\approx 1$ per class when calibration is
+healthy---and adaptation is aborted if the check fails, since the prior
+inference would inherit the same biased posteriors. The calibrated model yields
+the training posterior $p_{tr}(y\mid x)$ and the empirical training prior
+$p_{tr}(y)$.
+
+\paragraph{Simulated label shift.}
+Because the real test pool (the union of the validation and test splits) is
+labeled, we \emph{simulate} label shift by resampling it to a chosen target
+prior $p_{te}(y)$, leaving the class conditionals $p(x\mid y)$ untouched (each
+resampled example keeps its true class). The target prior is a genuine,
+pair-targeted shift: it keeps the training prior on the non-pair classes and
+skews the confusable pair to an asymmetric split. The target prior can be set
+explicitly, shaped through the pair's total mass and internal split, or chosen
+autonomously by a closed-form (no-MCMC) search that selects a shift under which
+the epistemic and total reject-option scores provably separate.
+
+\paragraph{Adaptation and evaluation split.}
+Each trial splits the labeled pool \emph{adaptation-first}: a stratified
+adaptation set of $n_{\text{test}}$ examples is drawn at the target prior, and
+the disjoint remainder feeds the evaluation set (by default the largest
+all-distinct evaluation set the remainder supports, which minimises the
+variance of the reported metrics). The unlabeled adaptation inputs drive the
+Bayesian prior inference; their labels drive the supervised-prior baseline;
+every predictor is scored on the held-out evaluation set. Metrics are averaged
+over trials.
+
+\paragraph{Predictors.}
+Under label shift the test posterior re-weights the training posterior by the
+unknown test prior $\alpha(y)=p_{te}(y)$,
+\begin{equation}
+  p(y\mid x,\alpha)\;\propto\;p_{tr}(y\mid x)\,\frac{\alpha(y)}{p_{tr}(y)}.
+\end{equation}
+We compare four label predictors, all applying this plugin correction and the
+Bayes decision rule but differing in the prior they use:
+\begin{itemize}
+  \item \textbf{Plugin, training prior} --- no adaptation ($\alpha=p_{tr}$).
+  \item \textbf{Plugin, true test prior} --- the oracle target prior (regret
+        reference); an optimal-Bayes upper bound is unavailable here because the
+        true class conditionals are unknown for real data.
+  \item \textbf{Plugin, supervised prior estimate} --- the prior counted from
+        the \emph{labels} of the adaptation set; the supervised counterpart of
+        the proposed method, adapting from the same $n_{\text{test}}$ examples.
+  \item \textbf{Bayesian, learned prior (proposed)} --- the prior learned from
+        the \emph{unlabeled} adaptation inputs by Bayesian inference (MCMC over
+        the label-shift posterior), with predictions averaged over the
+        posterior draws of $\alpha$.
+\end{itemize}
+
+\paragraph{Reject-option predictors.}
+The reject-option (selective-prediction) predictors may abstain on uncertain
+inputs. Each is a pair of a base predictor $h(x)$ and an uncertainty score
+$u(x)$: it emits $h(x)$ when $u(x)$ is below a threshold and rejects otherwise;
+sweeping the threshold traces out a coverage curve, so no threshold need be
+fixed. All share the Bayesian learned-prior base predictor and differ only in
+the score, evaluated under the $0/1$ loss $\ell$. The \emph{total} uncertainty
+is the conditional risk of the committed decision under the posterior-averaged
+label distribution,
+\begin{equation}
+  \hat T(x,D)=\frac1N\sum_{i=1}^N\sum_y p(y\mid x,\alpha_i)\,\ell\big(y,h(x,D)\big),
+\end{equation}
+and the \emph{aleatoric} part is the per-draw minimal conditional risk,
+\begin{equation}
+  \hat A(x,D)=\frac1N\sum_{i=1}^N\min_{\hat y}\sum_y p(y\mid x,\alpha_i)\,\ell(y,\hat y).
+\end{equation}
+Their difference $\hat T-\hat A\ge 0$ is the \emph{epistemic} uncertainty---the
+excess risk of having to commit before the prior is known, large exactly where
+the posterior draws of $\alpha$ disagree about the label. We evaluate two
+Bayesian reject-option predictors, ranking by $\hat T$ (total) and by
+$\hat T-\hat A$ (epistemic), alongside a supervised-prior plugin reference.
+
+\subsection{Evaluation metrics}
+
+Fix an uncertainty score and order the $n$ evaluation examples by ascending
+$u$; let $\pi$ be that permutation. At rank $k$ the predictor accepts the $k$
+least uncertain examples, so its \emph{coverage} is $\mathrm{cov}(k)=k/n$.
+
+\paragraph{Risk-coverage curve.}
+The \emph{selective risk} is the error rate on the accepted examples,
+\begin{equation}
+  \mathrm{risk}(k)=\frac1k\sum_{i=1}^k \ell\big(y_{\pi(i)},h(x_{\pi(i)})\big).
+\end{equation}
+A good uncertainty score makes the selective risk fall as coverage shrinks. The
+curve is $\mathrm{risk}(k)$ against $\mathrm{cov}(k)$.
+
+\paragraph{Regret-coverage curve.}
+The \emph{selective regret} scores the same accepted examples against the
+plugin predictor $\hat h_{\text{true-prior}}$ that is given the true test prior,
+\begin{equation}
+  \mathrm{regret}(k)=\frac1k\sum_{i=1}^k
+    \Big(\ell\big(y_{\pi(i)},h(x_{\pi(i)})\big)
+       -\ell\big(y_{\pi(i)},\hat h_{\text{true-prior}}(x_{\pi(i)})\big)\Big).
+\end{equation}
+Regret isolates the cost of not knowing the prior; unlike the risk it may be
+negative, since the adapted predictor and the true-prior plugin share the same
+imperfect base posterior. The curve is $\mathrm{regret}(k)$ against
+$\mathrm{cov}(k)$.
+
+\paragraph{Area under the curves.}
+Each curve is summarised by its area,
+\begin{equation}
+  \mathrm{AuRC}=\frac1n\sum_{k=1}^{n}\mathrm{metric}(k),
+\end{equation}
+for both the risk and the regret metric, averaged over trials (lower is
+better). Because AuRC integrates uniformly over all coverages, a gap confined
+to one coverage regime is diluted; we therefore also report \textbf{AuRC50},
+the same area restricted to (and averaged over) the ranks with coverage
+$\ge 0.5$, kept on the AuRC scale for side-by-side reading. Rejecting more than
+half the inputs is not a deployed operating point and is where the estimates
+are noisiest, which the AuRC50 restriction avoids.
